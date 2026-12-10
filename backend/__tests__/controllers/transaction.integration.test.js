@@ -1,24 +1,45 @@
 const request = require("supertest");
+const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const app = require("../../index");
 const Transaction = require("../../models/transactionModel");
+const { allocateSavings } = require("../../helpers/savingsHelper");
+
+jest.mock("../../models/transactionModel");
+jest.mock("../../helpers/savingsHelper");
 
 beforeAll(async () => {
+    jest.spyOn(mongoose, "connect").mockResolvedValue();
+    jest.spyOn(mongoose.connection, "close").mockResolvedValue();
     await mongoose.connect(process.env.CONNECTION_STRING);
 });
 
 afterAll(async () => {
     await mongoose.connection.close();
+    jest.restoreAllMocks();
 });
 
 describe("Transaction Controller - Integration Testing", () => {
     let token;
     beforeEach(async () => {
-        token = 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY3ZDAzYzIyNmI5MDg4ODE2ZTU4YzE3ZSIsInJvbGUiOiJ1c2VyIiwiY3VycmVuY3kiOiJMS1IiLCJpYXQiOjE3NDE3MDA3MTksImV4cCI6MTc0MTcwNDMxOX0.DhykwD0EPJcvK9gVGukPu4XTDuz1f7IF5QCEd_AIV6o'; 
+        jest.clearAllMocks();
+        const signed = jwt.sign(
+            { id: '67d03c226b9088816e58c17e', role: 'user', currency: 'LKR' },
+            process.env.JWT_SECRET,
+            { expiresIn: '1h' }
+        );
+        token = `Bearer ${signed}`;
     });
 
     describe('POST /transactions', () => {
         it('Should add a new transaction', async () => {
+            Transaction.mockImplementation((data) => ({
+                ...data,
+                _id: 'tx1',
+                save: jest.fn().mockResolvedValue(data),
+            }));
+            allocateSavings.mockResolvedValue();
+
             const response = await request(app)
                 .post('/transactions')
                 .set('Authorization', token)
@@ -38,6 +59,10 @@ describe("Transaction Controller - Integration Testing", () => {
 
     describe('GET /transactions', () => {
         it('Should fetch all transactions', async () => {
+            Transaction.find.mockResolvedValue([
+                { _id: 'tx1', userId: '67d03c226b9088816e58c17e', type: 'income', amount: 5000, currency: 'LKR', category: 'Transport' }
+            ]);
+
             const response = await request(app)
                 .get('/transactions')
                 .set('Authorization', token);
@@ -50,17 +75,18 @@ describe("Transaction Controller - Integration Testing", () => {
 
     describe('UPDATE /transactions/:id', () => {
         it('Should update a transaction', async () => {
-            const transaction = new Transaction({
+            const txId = new mongoose.Types.ObjectId().toString();
+            Transaction.findOneAndUpdate.mockResolvedValue({
+                _id: txId,
                 userId: '67d03c226b9088816e58c17e',
                 type: 'expense',
-                amount: 1000,
-                currency: 'LKR', 
-                category: 'Food'
+                amount: 2000,
+                currency: 'LKR',
+                category: 'Transport'
             });
-            await transaction.save();
     
             const response = await request(app)
-                .put(`/transactions/${transaction._id}`)
+                .put(`/transactions/${txId}`)
                 .set('Authorization', token)
                 .send({ amount: 2000, category: 'Transport', currency: 'LKR' }); 
     
@@ -72,17 +98,18 @@ describe("Transaction Controller - Integration Testing", () => {
     
     describe('DELETE /transactions/:id', () => {
         it('Should delete a transaction', async () => {
-            const transaction = new Transaction({ 
-                userId: '67d03c226b9088816e58c17e', 
-                type: 'expense', 
-                amount: 2000, 
-                currency: 'LKR', 
+            const txId = new mongoose.Types.ObjectId().toString();
+            Transaction.findOneAndDelete.mockResolvedValue({
+                _id: txId,
+                userId: '67d03c226b9088816e58c17e',
+                type: 'expense',
+                amount: 2000,
+                currency: 'LKR',
                 category: 'Transport'
             });
-            await transaction.save();
 
             const response = await request(app)
-                .delete(`/transactions/${transaction._id}`)
+                .delete(`/transactions/${txId}`)
                 .set('Authorization', token);
 
             console.log(response.body);

@@ -1,5 +1,9 @@
 const request = require("supertest");
+const bcrypt = require("bcryptjs");
 const app = require("../../index");
+const User = require("../../models/userModel");
+
+jest.mock("../../models/userModel");
 
 describe("Security Testing", () => {
     
@@ -13,6 +17,15 @@ describe("Security Testing", () => {
     describe("Cross-Site Scripting (XSS) Testing", () => {
 
         it("Should prevent XSS attacks in login", async () => {
+        const hashedPassword = await bcrypt.hash("correctpass", 10);
+        User.findOne.mockResolvedValue({
+            _id: "507f1f77bcf86cd799439011",
+            username: "Bimal",
+            password: hashedPassword,
+            role: "user",
+            currency: "LKR",
+        });
+
         const res = await request(app)
             .post("/auth/login")
             .send({

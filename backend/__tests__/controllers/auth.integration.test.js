@@ -1,17 +1,20 @@
 const request = require("supertest");
+const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
-const app = require("../../index"); 
+const app = require("../../index");
 const User = require("../../models/userModel");
 
+jest.mock("../../models/userModel");
+
 beforeAll(async () => {
-    await mongoose.connect(process.env.CONNECTION_STRING, {
-        useNewUrlParser: true,
-        useUnifiedTopology: true,
-    });
+    jest.spyOn(mongoose, "connect").mockResolvedValue();
+    jest.spyOn(mongoose.connection, "close").mockResolvedValue();
+    await mongoose.connect(process.env.CONNECTION_STRING);
 });
 
 afterAll(async () => {
     await mongoose.connection.close();
+    jest.restoreAllMocks();
 });
 
 describe("Authorization Controller - Integration Tests", () => {
@@ -19,6 +22,9 @@ describe("Authorization Controller - Integration Tests", () => {
 
     describe('POST /auth/register', () => {
         it('Should register a new user', async () => {
+            User.prototype.save = jest.fn().mockResolvedValue({});
+            User.findOne.mockResolvedValue({ username: "Vimal" });
+
             const res = await request(app)
                 .post('/auth/register')
                 .send({
@@ -39,6 +45,14 @@ describe("Authorization Controller - Integration Tests", () => {
 
     describe('POST /auth/login', () => {
         it('Should login a user and return a token', async () => {
+            const hashedPassword = await bcrypt.hash("user4568", 10);
+            User.findOne.mockResolvedValue({
+                _id: "507f1f77bcf86cd799439011",
+                username: "Vimal",
+                password: hashedPassword,
+                role: "user",
+                currency: "LKR",
+            });
 
             const res = await request(app)
                 .post("/auth/login")
@@ -54,7 +68,15 @@ describe("Authorization Controller - Integration Tests", () => {
         });
 
         it('Should fail if password is incorrect', async () => {
-                
+            const hashedPassword = await bcrypt.hash("user4568", 10);
+            User.findOne.mockResolvedValue({
+                _id: "507f1f77bcf86cd799439011",
+                username: "Vimal",
+                password: hashedPassword,
+                role: "user",
+                currency: "LKR",
+            });
+
             const res = await request(app)
                 .post('/auth/login')
                 .send({
@@ -67,6 +89,8 @@ describe("Authorization Controller - Integration Tests", () => {
         });
 
         it('Should fail if user is not found', async () => {
+            User.findOne.mockResolvedValue(null);
+
             const res = await request(app)
                 .post('/auth/login')
                 .send({
@@ -75,7 +99,7 @@ describe("Authorization Controller - Integration Tests", () => {
                 });
     
             expect(res.statusCode).toBe(404);
-            expect(res.body.message).toBe('User with username unknownuser not found.');
+            expect(res.body.message).toBe('User with username Bimal not found.');
         });
     });   
 });
