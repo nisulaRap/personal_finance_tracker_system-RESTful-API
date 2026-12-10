@@ -24,7 +24,18 @@ cd backend
 npm install
 ```
 
-### 3. Start the Server
+### 3. Configure Environment Variables
+Create a `backend/.env` file with:
+```env
+PORT=8000
+JWT_SECRET=your_jwt_secret
+CONNECTION_STRING=your_mongodb_connection_string
+EMAIL=your_email
+EMAIL_PASSWORD=your_email_app_password
+BASE_URL=your_exchange_rate_api_url
+```
+
+### 4. Start the Server
 ```sh
 npm start
 ```
@@ -36,8 +47,8 @@ npm start
 | Method | Endpoint | Description |
 |--------|---------|-------------|
 | **POST** | `http://localhost:8000/auth/register` | Register a new user (Admin/User). |
-| **POST** | `http://localhost:8000/auth/register/auth/login` | Login (Admin/User). |
-| **GET**  | `http://localhost:8000/auth/register/users/:id` | Get a user by ID (Admin/User). |
+| **POST** | `http://localhost:8000/auth/login` | Login (Admin/User). |
+| **GET**  | `http://localhost:8000/users/:id` | Get a user by ID (Admin/User). |
 | **GET**  | `http://localhost:8000/users` | Admin can retrieve all users. |
 | **PUT**  | `http://localhost:8000/users/:id` | Update user account details (Admin/User). |
 | **DELETE** | `http://localhost:8000/users/:id` | Admin can delete a user. |
@@ -81,6 +92,7 @@ npm start
 ---
 
 ## How to Run Tests
+Run from inside the `backend` directory (`npm test` runs all suites):
 ### **Unit Testing**
 ```sh
 npx jest authController.test.js --detectOpenHandles
